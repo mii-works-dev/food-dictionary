@@ -6,6 +6,7 @@ export const SITE_CONFIG = {
   analyticsId: 'G-PJH099QJLL',
   analyticsHost: 'mii-works-dev.github.io',
   analyticsBasePath: '/food-dictionary/',
+  analyticsPausedSince: '2026年12月14日',
 };
 
 export function reportProductText(item) {

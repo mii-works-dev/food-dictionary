@@ -11,8 +11,16 @@ const LINKS = {
 };
 const ext = (key, label) => `<a href="${LINKS[key]}" target="_blank" rel="noopener">${esc(label)}</a>`;
 
+function pausedHtml() {
+  const since = SITE_CONFIG.analyticsPausedSince;
+  return `<div class="notice notice--warn" id="ga-paused"><p><strong>現在、アクセス解析（Google アナリティクス）を一時停止しています</strong>（${esc(since)}から）。</p>
+    <p>停止中は、どの端末でも、解析のプログラム（Google タグ）を読み込まず、解析の情報を送りません。新しい Cookie も作りません。以前に作られた辞典の解析の Cookie は、辞典を開いたときに消します（同じアドレスのほかのサイトの Cookie には触れません）。</p>
+    <p>以下の説明（この 2 の続きと 3）は、アクセス解析を使っているときの内容です。再開する前に、設定と説明を見直し、このページでお知らせします。</p></div>`;
+}
+
 function switchHtml() {
   const st = analyticsState();
+  if (st.paused) return '<p id="ga-status">現在は、辞典全体でアクセス解析を一時停止しているため、この端末での停止の設定は必要ありません。</p>';
   const status = st.enabled
     ? 'この端末では、アクセス解析は<strong>有効</strong>です。'
     : 'この端末では、アクセス解析を<strong>停止しています</strong>。解析のプログラムを読み込まず、情報も送りません。';
@@ -24,6 +32,7 @@ function switchHtml() {
 export function renderPrivacy(ctx) {
   document.title = 'プライバシーポリシー｜猫のフード辞典';
   const date = SITE_CONFIG.privacyEffectiveDate;
+  const paused = !!SITE_CONFIG.analyticsPausedSince;
   ctx.el.innerHTML = `
     <p class="crumbs"><a href="#/">ホーム</a> › プライバシーポリシー</p>
     <h1 class="page-title">プライバシーポリシー</h1>
@@ -35,6 +44,7 @@ export function renderPrivacy(ctx) {
     </section>
 
     <section class="panel"><h2>2. アクセス解析（Google アナリティクス）について</h2>
+      ${paused ? pausedHtml() : ''}
       <p>辞典では、利用者数・閲覧数・どこから来たか・どんな端末で見られているかといった、基本的な利用状況を知るために、Google LLC のアクセス解析ツール「Google アナリティクス」を使っています。辞典専用の設定で、本体のサイトの解析とは分けています。</p>
       <p><strong>集める情報</strong>：Google アナリティクスは、Cookie（クッキー）を使って、次のような情報を集めます。</p>
       <ul>
@@ -84,7 +94,7 @@ export function renderPrivacy(ctx) {
       <p>辞典を表示・利用するときに、次の外部のサービスに情報が送られます。</p>
       <dl class="kv">
         <dt>GitHub Pages<br><span class="small">GitHub, Inc.</span></dt><dd>辞典を開いたとき：IP アドレス、閲覧したファイル、ブラウザの情報（辞典の配信・安全の確保のため）</dd>
-        <dt>Google アナリティクス<br><span class="small">Google LLC</span></dt><dd>辞典の画面を見たとき（停止していない場合）：2 の情報（利用状況の把握のため）</dd>
+        <dt>Google アナリティクス<br><span class="small">Google LLC</span></dt><dd>${paused ? '<strong>現在は一時停止中のため、送っていません。</strong>' : ''}辞典の画面を見たとき（停止していない場合）：2 の情報（利用状況の把握のため）</dd>
         <dt>Google Fonts<br><span class="small">Google LLC</span></dt><dd>辞典を開いたとき：IP アドレス、ブラウザの情報（読みやすい文字で表示するため）</dd>
         <dt>Google フォーム<br><span class="small">Google LLC</span></dt><dd>誤りのお知らせフォームを開いた・送信したとき：5 の情報（誤りのお知らせの受付のため）</dd>
       </dl>
@@ -98,11 +108,12 @@ export function renderPrivacy(ctx) {
     <section class="panel"><h2>8. このページの見直し</h2>
       <p>使うサービスや設定が変わったときなどには、このページの内容を見直し、ここでお知らせします。</p>
       <p>制定日：${date ? esc(date) : '<span class="muted">（正式公開時に記載します）</span>'}</p>
+      ${paused ? `<p>お知らせ：${esc(SITE_CONFIG.analyticsPausedSince)}から、アクセス解析を一時停止しています（2 を参照）。</p>` : ''}
     </section>`;
 
   const box = ctx.el.querySelector('#analytics-optout .notice');
   box.addEventListener('click', (e) => {
-    if (!e.target.closest('#ga-toggle')) return;
+    if (!e.target.closest('#ga-toggle') || analyticsState().paused) return;
     const next = !analyticsState().enabled;
     if (!setAnalyticsEnabled(next)) { toast('この端末では設定を保存できませんでした'); return; }
     box.innerHTML = switchHtml();

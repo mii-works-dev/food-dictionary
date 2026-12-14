@@ -66,7 +66,7 @@ export function renderAbout(ctx) {
         <li><strong>広告・メーカーとの関係について</strong>：この辞典は、飼い主さんのフード選びに役立てていただきたいという思いから、自主制作しています。<br>メーカーや販売店からの制作依頼、報酬、商品提供は受けていません。また、広告やアフィリエイトによる収益もありません。<br>商品の並び順は、名前順・メーカー順など、選んでいただいた条件のとおりです。</li>
         <li><strong>商品名について</strong>：掲載している商品名・ブランド名は、各社の商標または登録商標です。</li>
         ${SITE_CONFIG.reportFormUrl ? `<li><strong>誤りに気づいたときは</strong>：情報の誤りや、商品の変更・終売に気づかれたときは、<a href="${esc(reportUrl())}" target="_blank" rel="noopener">お知らせフォーム</a>から教えていただけるとうれしいです。お名前やメールアドレスの入力は必要ありません。いただいた内容は確認のうえ、辞典の更新に役立てます。個別のお返事や、愛猫の体調についてのご相談にはお答えできないことを、ご了承ください。</li>` : ''}
-        ${SITE_CONFIG.privacyUrl ? `<li><strong>アクセス解析とプライバシーについて</strong>：辞典の利用状況を知るために、Google アナリティクスを使っています。集める情報・送らない情報と、アクセス解析を止める方法は、猫のフード辞典の<a href="${esc(SITE_CONFIG.privacyUrl)}">プライバシーポリシー</a>をご覧ください。</li>` : ''}
+        ${SITE_CONFIG.privacyUrl ? `<li><strong>アクセス解析とプライバシーについて</strong>：辞典の利用状況を知るために、Google アナリティクスを使っています${SITE_CONFIG.analyticsPausedSince ? `（<strong>現在は一時停止中</strong>で、解析の情報は送っていません）` : ''}。集める情報・送らない情報と、アクセス解析を止める方法は、猫のフード辞典の<a href="${esc(SITE_CONFIG.privacyUrl)}">プライバシーポリシー</a>をご覧ください。</li>` : ''}
       </ul>
     </section>
     <section class="panel"><h2>カテゴリーについて</h2>

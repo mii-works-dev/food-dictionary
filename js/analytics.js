@@ -42,6 +42,8 @@ export function safeReferrer(referrer, loc) {
   return `${u.origin}/`;
 }
 
+export function isPaused() { return !!SITE_CONFIG.analyticsPausedSince; }
+
 export function isOptedOut(win = window) {
   try { return win.localStorage.getItem(OPTOUT_KEY) === '1'; } catch { return false; }
 }
@@ -65,6 +67,21 @@ export function ownCookieNames(cookieText, id = SITE_CONFIG.analyticsId) {
   return [...names];
 }
 
+export function ownRootCookieNames(cookieText, id = SITE_CONFIG.analyticsId) {
+  if (!id) return [];
+  const mine = `_ga_${id.replace(/^G-/, '')}`;
+  return (cookieText || '').split(';').map((p) => p.split('=')[0].trim()).filter((n) => n === mine);
+}
+function removeOwnCookies(win, id) {
+  const host = win.location.hostname;
+  const base = cookiePath();
+  let current = '';
+  try { current = win.document.cookie; } catch { }
+  const del = (n, path) => { for (const d of ['', `; domain=${host}`]) win.document.cookie = `${n}=; Max-Age=0; path=${path}${d}`; };
+  for (const n of ownCookieNames(current, id)) for (const path of [base, base.replace(/\/$/, '')]) del(n, path);
+  for (const n of ownRootCookieNames(current, id)) del(n, '/');
+}
+
 export function setAnalyticsEnabled(enabled, win = window) {
   const id = SITE_CONFIG.analyticsId;
   try {
@@ -73,30 +90,27 @@ export function setAnalyticsEnabled(enabled, win = window) {
   } catch { return false; }
   if (id) win[`ga-disable-${id}`] = !enabled;
   if (!enabled) {
-    const host = win.location.hostname;
-    const base = cookiePath();
-    let current = '';
-    try { current = win.document.cookie; } catch { }
-    for (const n of ownCookieNames(current, id)) {
-      for (const path of [base, base.replace(/\/$/, '')]) {
-        for (const d of ['', `; domain=${host}`]) win.document.cookie = `${n}=; Max-Age=0; path=${path}${d}`;
-      }
-    }
+    removeOwnCookies(win, id);
   } else {
-    if (!gtag) initAnalytics(win);
+    if (!gtag && !isPaused()) initAnalytics(win);
     lastRoute = routeForAnalytics(win.location.hash);
   }
   return true;
 }
 
 export function analyticsState(win = window) {
-  return { enabled: !isOptedOut(win), production: isProduction(win.location), mode };
+  return { enabled: !isOptedOut(win), production: isProduction(win.location), paused: isPaused(), mode };
 }
 
 export function initAnalytics(win = window) {
   const id = SITE_CONFIG.analyticsId;
   if (!id) return 'off';
   if (gtag) return mode;
+  if (isPaused()) {
+    mode = 'paused';
+    if (isProduction(win.location)) removeOwnCookies(win, id);
+    return mode;
+  }
   if (isOptedOut(win)) { mode = 'optout'; return mode; }
   mode = isProduction(win.location) ? 'live' : 'off';
   if (mode === 'off') return mode;
