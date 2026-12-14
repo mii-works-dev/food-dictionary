@@ -20,6 +20,11 @@ export function routeForAnalytics(hash) {
   return '/other';
 }
 
+export function utmAllowed(key) {
+  const list = (SITE_CONFIG.analyticsUtm || {})[key];
+  return Array.isArray(list) ? list.filter((v) => typeof v === 'string' && /^[a-z0-9_.-]{1,40}$/.test(v)) : [];
+}
+
 export function pageLocation(loc, hash) {
   const base = loc.pathname.replace(/index\.html$/, '').replace(/\/?$/, '/');
   const route = routeForAnalytics(hash);
@@ -27,19 +32,31 @@ export function pageLocation(loc, hash) {
   const keep = new URLSearchParams();
   for (const k of UTM) {
     const v = src.get(k);
-    if (v && /^[A-Za-z0-9_.-]{1,40}$/.test(v)) keep.set(k, v);
+    if (v && utmAllowed(k).includes(v)) keep.set(k, v);
   }
   const q = keep.toString();
   return `${loc.origin}${base}${route === '/' ? '' : route.slice(1)}${q ? '?' + q : ''}`;
 }
 
+const SECOND_LEVEL = /^(co|ne|or|ac|go|ed|gr|lg|ad|com|net|org|gov|edu)$/;
+export function baseDomain(h) {
+  const p = h.split('.');
+  const n = p.length >= 3 && p[p.length - 1].length === 2 && SECOND_LEVEL.test(p[p.length - 2]) ? 3 : 2;
+  return p.slice(-n).join('.');
+}
+
+const PRIVATE_SUFFIX = /\.(local(?:host)?|internal|intranet|lan|home|corp|test|invalid|example|home\.arpa)$/;
 export function safeReferrer(referrer, loc) {
   if (!referrer) return '';
   let u;
   try { u = new URL(referrer); } catch { return ''; }
   if (!/^https?:$/.test(u.protocol)) return '';
   if (u.origin === loc.origin) return '';
-  return `${u.origin}/`;
+  const h = u.hostname.toLowerCase();
+  if (!h.includes('.') || h.startsWith('[') || /^\d{1,3}(\.\d{1,3}){3}$/.test(h) || PRIVATE_SUFFIX.test(h)) return '';
+  if (!/^[a-z0-9.-]{1,253}$/.test(h)) return '';
+  const keep = (SITE_CONFIG.analyticsReferrerHosts || []).includes(h);
+  return `${u.protocol}//${keep ? h : baseDomain(h)}/`;
 }
 
 export function isPaused() { return !!SITE_CONFIG.analyticsPausedSince; }
@@ -72,14 +89,17 @@ export function ownRootCookieNames(cookieText, id = SITE_CONFIG.analyticsId) {
   const mine = `_ga_${id.replace(/^G-/, '')}`;
   return (cookieText || '').split(';').map((p) => p.split('=')[0].trim()).filter((n) => n === mine);
 }
+const readCookies = (win) => { try { return win.document.cookie; } catch { return ''; } };
+function deleteCookie(win, name, path) {
+  for (const d of ['', `; domain=${win.location.hostname}`]) win.document.cookie = `${name}=; Max-Age=0; path=${path}${d}`;
+}
+function removeLegacyCookies(win, id) {
+  for (const n of ownRootCookieNames(readCookies(win), id)) deleteCookie(win, n, '/');
+}
 function removeOwnCookies(win, id) {
-  const host = win.location.hostname;
   const base = cookiePath();
-  let current = '';
-  try { current = win.document.cookie; } catch { }
-  const del = (n, path) => { for (const d of ['', `; domain=${host}`]) win.document.cookie = `${n}=; Max-Age=0; path=${path}${d}`; };
-  for (const n of ownCookieNames(current, id)) for (const path of [base, base.replace(/\/$/, '')]) del(n, path);
-  for (const n of ownRootCookieNames(current, id)) del(n, '/');
+  for (const n of ownCookieNames(readCookies(win), id)) for (const path of [base, base.replace(/\/$/, '')]) deleteCookie(win, n, path);
+  removeLegacyCookies(win, id);
 }
 
 export function setAnalyticsEnabled(enabled, win = window) {
@@ -114,6 +134,7 @@ export function initAnalytics(win = window) {
   if (isOptedOut(win)) { mode = 'optout'; return mode; }
   mode = isProduction(win.location) ? 'live' : 'off';
   if (mode === 'off') return mode;
+  removeLegacyCookies(win, id);
   const queue = win.dataLayer = win.dataLayer || [];
   gtag = function () { queue.push(arguments); };
   win.gtag = gtag;
@@ -125,18 +146,22 @@ export function initAnalytics(win = window) {
   return mode;
 }
 
-function configure(win, id) {
-  gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'granted' });
-  gtag('js', new Date());
-  lastLocation = null;
-  gtag('set', { page_location: pageLocation(win.location, win.location.hash), page_title: win.document.title,
-    page_referrer: safeReferrer(win.document.referrer, win.location) });
-  gtag('config', id, {
+export function tagSettings() {
+  return {
     send_page_view: false,
     allow_google_signals: false,
     allow_ad_personalization_signals: false,
     ...cookieConfig(),
-  });
+  };
+}
+
+function configure(win, id) {
+  gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'granted' });
+  lastLocation = null;
+  gtag('set', { ...tagSettings(), page_location: pageLocation(win.location, win.location.hash), page_title: win.document.title,
+    page_referrer: safeReferrer(win.document.referrer, win.location) });
+  gtag('js', new Date());
+  gtag('config', id, tagSettings());
 }
 
 export function trackPageView(win = window) {
