@@ -1,0 +1,32 @@
+{
+  "id": "./",
+  "name": "猫のフード辞典｜シニアねこと、ゆっくり。",
+  "short_name": "フード辞典",
+  "description": "療法食から一般食・おやつまで、たくさんのキャットフードを一覧・検索・成分比較できる辞典です。",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F9F4E9",
+  "theme_color": "#F9F4E9",
+  "icons": [
+    {
+      "src": "assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

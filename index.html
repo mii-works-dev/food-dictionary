@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>猫のフード辞典｜シニアねこと、ゆっくり。</title>
+<meta name="description" content="猫のフード辞典：療法食から一般食・おやつまで、たくさんのキャットフードを一覧・検索・成分比較できる辞典です。">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#F9F4E9">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="フード辞典">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/dictionary.css">
+<link rel="preload" href="data/foods-index.json" as="fetch" crossorigin>
+</head>
+<body>
+<a class="sr-only" href="#app">本文へ移動</a>
+
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="site-header__home" href="https://senior-neko-yukkuri.netlify.app/" data-icon="home" title="「シニアねこと、ゆっくり。」トップへ"><span>シニアねこと、ゆっくり。</span></a>
+    <a class="site-header__dict" href="#/">猫のフード辞典</a>
+    <nav class="site-header__nav" aria-label="辞典のメニュー">
+      <a href="#/" data-nav="home">ホーム</a>
+      <a href="#/list" data-nav="list">全フード一覧</a>
+      <a href="#/search" data-nav="search">探す</a>
+      <a href="#/table" data-nav="compare">比較</a>
+    </nav>
+    <div class="site-header__actions">
+      <a class="icon-btn" href="#/fav" data-icon="heart" aria-label="お気に入り"><span class="badge" data-badge="fav"></span></a>
+      <button id="menu-btn" class="icon-btn" type="button" data-icon="menu" aria-label="メニュー" aria-expanded="false" aria-controls="drawer"></button>
+    </div>
+  </div>
+</header>
+
+<div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+<nav id="drawer" class="drawer" aria-label="メニュー" hidden>
+  <div class="drawer__head"><span>猫のフード辞典</span><button class="icon-btn" type="button" data-close data-icon="close" aria-label="メニューを閉じる"></button></div>
+  <ul>
+    <li><a href="#/">ホーム</a></li>
+    <li><a href="#/list"><strong>全フード一覧</strong></a></li>
+    <li><a href="#/search">条件を組み合わせて探す</a></li>
+    <li><a href="#/table">フードの成分比較表</a></li>
+    <li><a href="#/compare">選んだ商品の比較</a></li>
+    <li><a href="#/fav">お気に入り</a></li>
+  </ul>
+  <div class="drawer__sep"></div>
+  <ul>
+    <li><a href="#/c/kidney?step=form">腎臓用療法食</a></li>
+    <li><a href="#/c/quasi?step=form">準療法食</a></li>
+    <li><a href="#/c/complete?step=form">総合栄養食</a></li>
+    <li><a href="#/c/senior?step=form">高齢猫用</a></li>
+    <li><a href="#/c/general?step=form">一般食・副食</a></li>
+    <li><a href="#/c/treat?step=form">おやつ</a></li>
+    <li><a href="#/c/support?step=form">栄養・カロリー補給</a></li>
+  </ul>
+  <div class="drawer__sep"></div>
+  <ul>
+    <li><a href="#/about">この辞典について・表示の見方</a></li>
+    <li><a href="https://senior-neko-yukkuri.netlify.app/">「シニアねこと、ゆっくり。」トップへ戻る</a></li>
+    <li><a href="https://senior-neko-yukkuri.netlify.app/articles/kidney/food-numbers.html">記事：腎臓病の猫のフード選び（数字の見方）</a></li>
+    <li><a href="https://senior-neko-yukkuri.netlify.app/articles/daily-life/food-calculator.html">フード栄養計算ツール</a></li>
+  </ul>
+</nav>
+
+<main id="app" tabindex="-1"><p class="loading">読み込み中…</p></main>
+
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <p>猫のフード辞典は、フードの選択肢を知っていただくための資料です。特定の商品をおすすめしたり、病気の猫に合うかどうかを判断したりするものではありません。療法食は獣医師の指導のもとで与えてください。体調の変化が気になるときは、まずかかりつけの獣医師にご相談ください。</p>
+    <p>辞典の更新日：<span id="footer-date"></span>（商品ごとの確認日は各商品のページに記載。最新の情報は、パッケージやメーカー公式でご確認ください）　<a href="#/about">表示の見方・データについて</a><span id="footer-extra"></span></p>
+    <p class="site-footer__links"><a href="https://senior-neko-yukkuri.netlify.app/">「シニアねこと、ゆっくり。」トップへ</a><a href="https://senior-neko-yukkuri.netlify.app/articles/kidney/index.html">腎臓のこと</a><a href="https://senior-neko-yukkuri.netlify.app/articles/kidney/food-numbers.html">フード選びの数字の見方</a><a href="https://senior-neko-yukkuri.netlify.app/articles/daily-life/food-calculator.html">フード栄養計算ツール</a></p>
+    <p>© シニアねこと、ゆっくり。</p>
+  </div>
+</footer>
+
+<nav class="tabbar" aria-label="主なメニュー">
+  <a href="#/" data-nav="home" data-icon="home"><span>ホーム</span></a>
+  <a href="#/search" data-nav="search" data-icon="search"><span>探す</span></a>
+  <a href="#/table" data-nav="compare" data-icon="chart"><span>比較</span><span class="badge" data-badge="cmp"></span></a>
+  <a href="#/fav" data-nav="fav" data-icon="heart"><span>お気に入り</span><span class="badge" data-badge="fav"></span></a>
+</nav>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
