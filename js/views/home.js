@@ -14,7 +14,7 @@ export function renderHome(ctx) {
 
   ctx.el.innerHTML = `
     <section class="hero">
-      <h1 class="hero__title">猫のフード辞典</h1>
+      <h1 class="hero__title">シニアねこのフード辞典</h1>
       <p class="hero__lead">うちの子の「食べられる」を探す場所。</p>
       <img class="hero__img" src="assets/hero-icon.jpg" width="132" height="132" alt="">
       <p class="hero__stats">いま掲載しているフード <strong>${visible.length.toLocaleString()}</strong>商品・<strong>${makers}</strong>メーカー</p>

@@ -3,7 +3,7 @@ import { icons } from './icons.js';
 import { favorites, compare, CMP_MAX } from './store.js';
 import {
   CATEGORY_ORDER, CATEGORY_FILTERS, FORM_LABELS, TEXTURE_LABELS, AGE_LABELS, INGREDIENT_LABELS,
-  KIDNEY_FILTERS, PHOS_FILTERS, RX_PURPOSE_LABELS, facetCounts, applyFilters, emptyState, VISIBLE_STATUSES,
+  KIDNEY_FILTERS, PHOS_FILTERS, TAG_LABELS, NOTE_STATUSES, undecided, stateToQuery, RX_PURPOSE_LABELS, facetCounts, applyFilters, emptyState, VISIBLE_STATUSES,
 } from './filters.js';
 
 export const CAT_SHORT = {
@@ -27,7 +27,7 @@ export function categoryLabels(it) {
 }
 
 export function statusChip(it, meta) {
-  if (it.st === 'current') return '';
+  if (!NOTE_STATUSES.has(it.st)) return '';
   return `<span class="chip chip--status" title="${esc(meta.statuses[it.st] || it.st)}">${esc((meta.statusShort || {})[it.st] || meta.statuses[it.st] || it.st)}</span>`;
 }
 
@@ -51,7 +51,7 @@ export function tableCategoryText(it, meta) {
     const label = short === l ? esc(l) : `<span class="l-short">${esc(short)}</span><span class="l-full">${esc(l)}</span>`;
     return `<span class="ctag ctag--${k}${i >= 2 ? ' ctag--x' : ''}">${label}${more}</span>`;
   }).join('');
-  const st = it.st !== 'current' ? `・<span class="st">${esc((meta.statusShort || {})[it.st] || meta.statuses[it.st])}</span>` : '';
+  const st = NOTE_STATUSES.has(it.st) ? `・<span class="st">${esc((meta.statusShort || {})[it.st] || meta.statuses[it.st])}</span>` : '';
   return `<span class="ctags" title="${esc(all)}">${tags}</span><span class="cform">${esc(FORM_LABELS[it.fm])}${st}</span>`;
 }
 
@@ -249,9 +249,13 @@ export function filterPanelHtml(items, st, { lockCats = false } = {}) {
     <fieldset class="fgroup"><legend>カテゴリー</legend>
       ${lockCats ? `<p class="hint">カテゴリーを変えると、条件検索の画面に移ります。</p>` : ''}
       ${opts('cats', CATEGORY_FILTERS.map((c) => [c, CAT_SHORT[c]]), st.cats, catCounts)}</fieldset>
+    <fieldset class="fgroup"><legend>目的・特徴</legend>
+      ${opts('stg', Object.entries(TAG_LABELS), st.stg, facetCounts(items, { ...st, stg: [] }, 'stg'))}
+      <p class="hint">メーカーや販売元の説明をもとにした、探しやすさのための分類です。1つの商品が複数に入ることがあります。病気の猫への適否や、低リンであることを示すものではありません。</p></fieldset>
     <fieldset class="fgroup"><legend>ドライ・ウェット</legend>
       ${opts('form', [['', 'すべて'], ['dry', 'ドライ'], ['wet', 'ウェット'], ['other', 'その他']], st.form, formCounts, 'radio')}</fieldset>
-    <fieldset class="fgroup"><legend>メーカー</legend>
+    <fieldset class="fgroup"><legend>メーカー・販売元</legend>
+      <p class="hint">製造者を確認できていない商品は、ブランド名や販売元の名前で載せています。</p>
       <div class="maker-list">${allMakers.map((m) =>
         `<label class="check-row"><input type="checkbox" name="makers" value="${esc(m)}" ${st.makers.includes(m) ? 'checked' : ''}>${esc(m)}<small>${(makerCounts.get(m) || 0).toLocaleString()}</small></label>`).join('')}</div>
       ${brandHtml}</fieldset>
@@ -272,7 +276,7 @@ export function filterPanelHtml(items, st, { lockCats = false } = {}) {
         <input type="number" inputmode="decimal" step="any" min="0" name="pmin" value="${esc(st.pmin)}" aria-label="リンの下限"> 〜
         <input type="number" inputmode="decimal" step="any" min="0" name="pmax" value="${esc(st.pmax)}" aria-label="リンの上限">
       </div>
-      <p class="hint">範囲を指定すると、数値のない商品は表示されません。リンの数値の大小は、フードの良し悪しや優先順位を表すものではありません。</p></fieldset>
+      <p class="hint">範囲を指定すると、数値のない商品は表示されません。「保証下限（◯%以上）」と種類が不明な値は、範囲に入るか判断できないため、件数を分けてお知らせします。リンの数値の大小は、フードの良し悪しや優先順位を表すものではありません。</p></fieldset>
     <fieldset class="fgroup"><legend>味・主原料</legend>
       ${opts('ing', Object.entries(INGREDIENT_LABELS), st.ing, facetCounts(items, { ...st, ing: [] }, 'ing'))}</fieldset>
     <fieldset class="fgroup"><legend>対象年齢</legend>
@@ -291,7 +295,7 @@ export function readFilterForm(form, base) {
   const fd = new FormData(form);
   const st = { ...base };
   st.q = (fd.get('q') || '').toString();
-  for (const k of ['cats', 'makers', 'brands', 'rxp', 'ing', 'age', 'tx']) st[k] = fd.getAll(k).map(String);
+  for (const k of ['stg', 'cats', 'makers', 'brands', 'rxp', 'ing', 'age', 'tx']) st[k] = fd.getAll(k).map(String);
   st.form = (fd.get('form') || '').toString();
   st.kd = (fd.get('kd') || '').toString();
   st.phos = (fd.get('phos') || '').toString();
@@ -368,11 +372,12 @@ export function activeChipsHtml(st, { lockCats = false } = {}) {
   const add = (key, val, label) => chips.push(`<button type="button" class="chip chip--remove" data-remove="${key}" data-val="${esc(val)}" aria-label="${esc(label)}の条件を外す">${esc(label)}</button>`);
   if (st.q) add('q', '', `「${st.q}」`);
   if (!lockCats) st.cats.forEach((c) => add('cats', c, CAT_SHORT[c] || c));
+  (st.stg || []).forEach((x) => add('stg', x, TAG_LABELS[x]));
   if (st.form) add('form', '', FORM_LABELS[st.form]);
   st.makers.forEach((m) => add('makers', m, m));
   st.brands.forEach((b) => add('brands', b, b));
   if (st.kd) add('kd', '', st.kd === 'kidney' ? '腎臓配慮の表示あり' : '腎臓配慮・リン調整の表示あり');
-  if (st.phos) add('phos', '', `リン${PHOS_FILTERS[st.phos]}`);
+  if (st.phos) add('phos', '', `リン：${PHOS_FILTERS[st.phos]}`);
   if (st.pmin !== '' || st.pmax !== '') add('prange', '', `リン ${st.pmin || ''}〜${st.pmax || ''}${st.pbasis === 'k' ? 'mg/100kcal' : '%'}`);
   (st.rxp || []).forEach((x) => add('rxp', x, `療法食：${RX_PURPOSE_LABELS[x]}`));
   st.ing.forEach((x) => add('ing', x, INGREDIENT_LABELS[x]));
@@ -382,8 +387,16 @@ export function activeChipsHtml(st, { lockCats = false } = {}) {
   return chips.length ? `<div class="chips">${chips.join('')}</div>` : '';
 }
 
+export function rangeNoteHtml(items, st, href, extra = {}) {
+  const u = undecided(items, st);
+  if (!u || !(u.min + u.unk)) return '';
+  const q = (phos) => href + stateToQuery({ ...st, pmin: '', pmax: '', phos }, extra);
+  const row = (n, phos, text) => (n ? `<li>${text} <strong>${n.toLocaleString()}件</strong>　<a href="${esc(q(phos))}">この商品を見る</a></li>` : '');
+  return `<div class="notice range-note"><p>リンの値が次の種類の商品は、この範囲に入るか判断できないため、分けています。</p><ul>${row(u.min, 'min', '保証下限だけ（◯%以上。実際の量はこれより多いことがあります）')}${row(u.unk, 'unk', '値の種類が不明')}</ul></div>`;
+}
+
 export function removeCondition(st, key, val) {
-  const s = { ...st, cats: [...st.cats], makers: [...st.makers], brands: [...st.brands], rxp: [...(st.rxp || [])], ing: [...st.ing], age: [...st.age], tx: [...st.tx] };
+  const s = { ...st, stg: [...(st.stg || [])], cats: [...st.cats], makers: [...st.makers], brands: [...st.brands], rxp: [...(st.rxp || [])], ing: [...st.ing], age: [...st.age], tx: [...st.tx] };
   if (Array.isArray(s[key])) s[key] = s[key].filter((x) => x !== val);
   else if (key === 'prange') { s.pmin = ''; s.pmax = ''; }
   else if (key === 'all') s.all = false;

@@ -1,10 +1,10 @@
 import { esc } from '../format.js';
 import { icons, CATEGORY_ICONS } from '../icons.js';
 import {
-  parseState, stateToQuery, applyFilters, sortItems, facetCounts, FORM_LABELS, emptyState,
+  NOTE_STATUSES, parseState, stateToQuery, applyFilters, sortItems, facetCounts, FORM_LABELS, emptyState,
 } from '../filters.js';
 import {
-  bindFilterPanel, openFilterSheet, activeChipsHtml, removeCondition, mountCardList, mountVirtualRows, tableCategoryText, CAT_SHORT,
+  bindFilterPanel, openFilterSheet, activeChipsHtml, removeCondition, rangeNoteHtml, mountCardList, mountVirtualRows, tableCategoryText, CAT_SHORT,
 } from '../ui.js';
 
 export const CATEGORY_INFO = {
@@ -125,7 +125,7 @@ export function renderResults(ctx, mode, cat) {
     const list = sortItems(applyFilters(items, st), st.sort);
     const hidden = st.all ? 0 : applyFilters(items, { ...st, all: true }).length - list.length;
     countEl.innerHTML = `<strong>${list.length.toLocaleString()}</strong> 件${hidden ? `<span class="small muted">（ほかに旧処方・終売などの参考品 ${hidden}件）</span>` : ''}`;
-    activeEl.innerHTML = activeChipsHtml(st, { lockCats: mode === 'category' });
+    activeEl.innerHTML = activeChipsHtml(st, { lockCats: mode === 'category' }) + rangeNoteHtml(items, mode === 'category' ? { ...st, cats: [cat] } : st, base);
     if (mounted) mounted.destroy();
     if (view === 'table') {
       const [k, d] = (st.sort || 'maker').split(':');
@@ -138,7 +138,7 @@ export function renderResults(ctx, mode, cat) {
         </div><div class="vbody" role="rowgroup"></div></div>` : '<p class="empty">条件に合うフードが見つかりませんでした。条件を減らしてお試しください。</p>';
       if (list.length) {
         mounted = mountVirtualRows(resultsEl.querySelector('.vbody'), list, rowH, (it, i, style) =>
-          `<div class="vrow${i % 2 ? ' alt' : ''}${it.st === 'current' ? '' : ' is-muted'}" role="row" style="${style}">`
+          `<div class="vrow${i % 2 ? ' alt' : ''}${NOTE_STATUSES.has(it.st) ? ' is-muted' : ''}" role="row" style="${style}">`
           + `<div class="vrow__maker" role="cell"><span>${esc(it.mk)}</span></div>`
           + `<div class="vrow__name" role="cell"><a href="#/p/${encodeURIComponent(it.id)}">${esc(it.nm)}</a></div>`
           + `<div class="vrow__cat" role="cell">${tableCategoryText(it, meta)}</div></div>`);
@@ -178,6 +178,13 @@ function stepsNav(cat, st) {
     <span class="is-current">③ 商品一覧</span></nav>`;
 }
 
+function earlyChoice(items, st, q) {
+  const n = facetCounts(items, { ...st, form: '', stg: [] }, 'stg').get('rke') || 0;
+  return `<h2 class="section-title left">目的で絞り込む</h2>
+      <div class="choice-grid"><a class="choice" href="#/c/kidney${q({ ...st, form: '', makers: [], brands: [], stg: ['rke'] })}"><strong>早期腎臓ケア</strong><small>${n.toLocaleString()}件</small></a></div>
+      <p class="small muted">メーカーが、早期・初期の腎臓病を対象と明示している腎臓用療法食です。辞典が病期への適否を判断するものではありません。療法食は、獣医師の指導のもとでお使いください。</p>`;
+}
+
 function renderCategoryStep(ctx, cat, st, step, info) {
   const { items } = ctx.data;
   const crumbs = `<p class="crumbs"><a href="#/">ホーム</a> › <a href="#/c/${cat}">${esc(info.title)}</a></p>`;
@@ -195,6 +202,7 @@ function renderCategoryStep(ctx, cat, st, step, info) {
       <nav class="steps" aria-label="選び方の段階"><span class="is-current">① ドライ・ウェット</span><span>② メーカー</span><span>③ 商品一覧</span></nav>
       <h2 class="section-title left">ドライ・ウェットを選ぶ</h2>
       <div class="choice-grid">${choice('dry', 'ドライ')}${choice('wet', 'ウェット')}${choice('', 'すべて')}</div>
+      ${cat === 'kidney' ? earlyChoice(items, st, q) : ''}
       ${counts.get('other') ? `<p class="small muted">「すべて」には、セミモイスト・粉末などの「その他」の形状（${counts.get('other')}件）も含みます。</p>` : ''}
       <p style="margin-top:20px"><a href="#/c/${cat}">選ばずに、すべての商品を見る ${icons.arrow}</a></p>`;
     return;

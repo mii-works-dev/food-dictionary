@@ -1,7 +1,7 @@
 import { esc, valueHtml, BASES, kcalLine, packLine, KIDNEY_TEXT, fmtKcal } from '../format.js';
 import { icons } from '../icons.js';
-import { parseState, stateToQuery, applyFilters, sortByNutrient, FORM_LABELS } from '../filters.js';
-import { mountVirtualGrid, openFilterSheet, activeChipsHtml, removeCondition, chipsHtml, toast } from '../ui.js';
+import { parseState, stateToQuery, applyFilters, sortByNutrient, SPLIT_KEYS, valueTier, FORM_LABELS } from '../filters.js';
+import { mountVirtualGrid, openFilterSheet, activeChipsHtml, rangeNoteHtml, removeCondition, chipsHtml, toast } from '../ui.js';
 import { compare, favorites, prefs, CMP_MAX } from '../store.js';
 
 const DEFAULT_COLS = ['protein', 'fat', 'moisture', 'phos', 'sodium'];
@@ -24,7 +24,13 @@ function unitLabel(n, basis) {
   return basis === 'k' ? `${n.unit}/100kcal` : basis === 'dm' ? '%（乾物）' : '%';
 }
 
-const LEGEND = `<p class="small muted">≥は保証下限（この値以上）、≤は保証上限（この値以下）、記号なしは標準値・分析値です。「公表値なし」「情報なし」「換算不可」などは0ではありません（文字にカーソルを合わせると理由が出ます）。乾物換算の「参考」は水分の保証値などから計算した参考値で、並べ替えでは確定値のあとにまとめて並びます。<strong>数値の大小は、フードの良し悪しや優先順位を表すものではありません。</strong></p>`;
+const SEP = {
+  0: '標準値・分析値・保証上限（この中で並べ替え）', 1: '参考：水分の保証値から計算した値', 2: '種類が不明な値：標準値か保証値かを確認できていません',
+  3: '保証下限（この値以上）：実際の量はこれより多いことがあり、値が小さくても少ないとはいえません', 9: '数値のない商品（0ではありません）',
+};
+
+const LEGEND = `<p class="small muted">リンとナトリウムの並べ替えでは、「標準値・分析値・保証上限」「種類が不明な値」「保証下限」を分けて並べます。保証下限（この値以上）は、実際の量がこれより多いことがあるため、値が小さくても少ないとはいえません。</p>
+<p class="small muted">≥は保証下限（この値以上）、≤は保証上限（この値以下）、記号なしは標準値・分析値です。「公表値なし」「情報なし」「換算不可」などは0ではありません（文字にカーソルを合わせると理由が出ます）。乾物換算の「参考」は水分の保証値などから計算した参考値で、並べ替えでは確定値のあとにまとめて並びます。<strong>数値の大小は、フードの良し悪しや優先順位を表すものではありません。</strong></p>`;
 
 export function renderTable(ctx) {
   const { items, meta } = ctx.data;
@@ -63,19 +69,24 @@ export function renderTable(ctx) {
     let list = applyFilters(items, st);
     list = sk ? sortByNutrient(list, sk, basis, sd) : list.slice().sort((a, b) => a.mk.localeCompare(b.mk, 'ja') || a.nm.localeCompare(b.nm, 'ja'));
     ctx.el.querySelector('.toolbar__count').innerHTML = `<strong>${list.length.toLocaleString()}</strong> 件`;
-    ctx.el.querySelector('.active').innerHTML = activeChipsHtml(st);
+    ctx.el.querySelector('.active').innerHTML = activeChipsHtml(st) + rangeNoteHtml(items, st, '#/table', { basis: basis !== 'af' ? basis : '', sk, sd: sk ? sd : '' });
+    const total = list.length;
+    if (SPLIT_KEYS.has(sk)) {
+      let prev = -1;
+      list = list.flatMap((it) => { const t = valueTier(it, sk, basis); const h = t !== prev ? [{ sep: SEP[t] }] : []; prev = t; return [...h, it]; });
+    }
     const narrow = window.matchMedia('(max-width: 719px)').matches;
     const tmpl = `grid-template-columns: ${narrow ? '9.6em' : '16em'} 6.4em ${shown.map(() => '6.6em').join(' ')}`;
     const sortAttr = (k) => (sk === k ? (sd === 'desc' ? 'descending' : 'ascending') : 'none');
     if (mounted) mounted.destroy();
-    host.innerHTML = `<div class="grid-scroll" role="table" aria-label="成分比較表" aria-rowcount="${list.length + 1}">
+    host.innerHTML = `<div class="grid-scroll" role="table" aria-label="成分比較表" aria-rowcount="${list.length + 1}" data-total="${total}">
       <div class="g-row g-head" role="row" style="${tmpl}">
         <div class="g-name" role="columnheader">商品名<small>メーカー</small></div>
         <div class="g-num" role="columnheader"><button type="button" data-sk="kcal" aria-sort="${sortAttr('kcal')}">カロリー<br><span class="small">kcal/100g</span></button></div>
         ${shown.map((n) => `<div class="g-num" role="columnheader"><button type="button" data-sk="${n.key}" aria-sort="${sortAttr(n.key)}">${esc(n.label)}<br><span class="small">${unitLabel(n, basis)}</span></button></div>`).join('')}
       </div><div class="g-rows" role="rowgroup"></div></div>`;
     if (!list.length) { host.querySelector('.g-rows').innerHTML = '<p class="empty">条件に合うフードがありません。</p>'; return; }
-    mounted = mountVirtualGrid(host.querySelector('.grid-scroll'), host.querySelector('.g-rows'), list, 52, (it, i) =>
+    mounted = mountVirtualGrid(host.querySelector('.grid-scroll'), host.querySelector('.g-rows'), list, 58, (it, i) => it.sep ? `<div class="g-row g-sep" role="row" style="${tmpl};height:58px"><div role="cell" style="grid-column:1/-1"><span>${it.sep}</span></div></div>` :
       `<div class="g-row${i % 2 ? ' alt' : ''}" role="row" style="${tmpl};height:58px">
         <div class="g-name" role="cell"><a href="#/p/${encodeURIComponent(it.id)}">${esc(it.nm)}</a><small>${esc(it.mk)}・${esc(FORM_LABELS[it.fm])}</small></div>
         <div class="g-num" role="cell">${valueHtml(it.kc, 'af', 'kcal')}</div>

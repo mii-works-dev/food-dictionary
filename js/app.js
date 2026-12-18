@@ -68,7 +68,7 @@ async function route() {
     onCleanup: (fn) => cleanups.push(fn),
     isCurrent: () => id === renderId,
   };
-  document.title = '猫のフード辞典｜シニアねこと、ゆっくり。';
+  document.title = 'シニアねこのフード辞典｜シニアねこと、ゆっくり。';
 
   const m = path.match(/^\/(c|p)\/(.+)$/);
   if (path === '/' || path === '') renderHome(ctx);

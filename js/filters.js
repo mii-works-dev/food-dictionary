@@ -20,14 +20,16 @@ export const RX_PURPOSE_LABELS = {
   weight: '体重管理', diabetes: '糖尿病', liver: '肝臓疾患', heart: '心臓疾患', thyroid: '甲状腺機能亢進症',
   recovery: '回復期などの栄養補給', neuter: '避妊・去勢後の健康管理', aging: '中・高齢猫の健康維持', joint: '関節の健康維持',
 };
-export const PHOS_FILTERS = { has: '数値あり', none: '数値なし（公表値なし・情報なし など）' };
-export const VISIBLE_STATUSES = new Set(['current', 'ending', 'official_page', 'dist_only', 'unverified']);
+export const TAG_LABELS = { rxk: '腎臓関連療法食', rke: '早期腎臓ケア', kdl: '腎臓配慮・低リン等', snr: '高齢猫向けフード', snt: '高齢猫向けおやつ', wat: '水分補給', car: '介護食', liq: '流動食', cal: '高カロリー・栄養補給食', pal: '食べてもらう工夫・嗜好性サポート', nor: '通常フード' };
+export const PHOS_FILTERS = { has: '数値あり', std: '標準値・分析値・保証上限', min: '保証下限だけ（◯%以上）', unk: '値の種類が不明', none: '数値なし（公表値なし・情報なし など）' };
+export const VISIBLE_STATUSES = new Set(['current', 'ending', 'official_page', 'dist_only', 'unverified', 'shop', 'wait', 'site', 'vet', 'retail', 'listed', 'nocont']);
+export const NOTE_STATUSES = new Set(['wait', 'vet', 'listed', 'dist_only', 'nocont', 'unverified', 'ending', 'official_page', 'dist_ended', 'discontinued']);
 
-const LIST_KEYS = ['cats', 'makers', 'brands', 'rxp', 'ing', 'age', 'tx'];
+const LIST_KEYS = ['stg', 'cats', 'makers', 'brands', 'rxp', 'ing', 'age', 'tx'];
 const SCALAR_KEYS = ['q', 'form', 'kd', 'phos', 'pmin', 'pmax', 'pbasis', 'sort', 'view'];
 
 export function emptyState() {
-  return { q: '', cats: [], form: '', makers: [], brands: [], rxp: [], kd: '', phos: '', pmin: '', pmax: '', pbasis: 'af', ing: [], age: [], tx: [], all: false, sort: '', view: '' };
+  return { q: '', stg: [], cats: [], form: '', makers: [], brands: [], rxp: [], kd: '', phos: '', pmin: '', pmax: '', pbasis: 'af', ing: [], age: [], tx: [], all: false, sort: '', view: '' };
 }
 
 export function parseState(params) {
@@ -54,7 +56,21 @@ export function buildSearchText(it, categoryLabels) {
   const rxp = (it.rxp || []).map((x) => RX_PURPOSE_LABELS[x] || '').join(' ');
   const kd = it.kd === 'yes' ? '腎臓配慮表示' : '';
   const sp = it.sp ? 'サプリメント' : '';
-  return norm([it.mk, it.br, it.nm, it.fl, it.use, it.txr, cats, rxp, kd, sp, FORM_LABELS[it.fm] || ''].join(' '));
+  return norm([it.mk, it.br, it.nm, it.fl, it.use, it.txr, cats, rxp, kd, sp, (it.stg || []).map((x) => TAG_LABELS[x]).join(' '), FORM_LABELS[it.fm] || ''].join(' '));
+}
+
+export const SPLIT_KEYS = new Set(['phos', 'sodium']);
+export function valueTier(it, key, basis) {
+  const v = key === 'kcal' ? it.kc : it.n[key] && it.n[key][basis];
+  if (!v || typeof v.v !== 'number') return 9;
+  if (SPLIT_KEYS.has(key) && v.t === 'min') return 3;
+  if (SPLIT_KEYS.has(key) && v.t === 'unk') return 2;
+  return v.r ? 1 : 0;
+}
+export function undecided(items, st) {
+  if (st.pmin === '' && st.pmax === '') return null;
+  const base = { ...st, pmin: '', pmax: '', phos: '' };
+  return { min: applyFilters(items, { ...base, phos: 'min' }).length, unk: applyFilters(items, { ...base, phos: 'unk' }).length };
 }
 
 function phosValue(it, basis) {
@@ -80,14 +96,19 @@ export function matches(it, st, toks, skip = '') {
     const v = phosValue(it, st.pbasis || 'af');
     if (st.phos === 'has' && v == null) return false;
     if (st.phos === 'none' && v != null) return false;
+    const tier = valueTier(it, 'phos', st.pbasis || 'af');
+    if (st.phos === 'std' && tier > 1) return false;
+    if (st.phos === 'min' && tier !== 3) return false;
+    if (st.phos === 'unk' && tier !== 2) return false;
     const min = st.pmin === '' ? null : Number(st.pmin);
     const max = st.pmax === '' ? null : Number(st.pmax);
     if ((min != null && !Number.isNaN(min)) || (max != null && !Number.isNaN(max))) {
-      if (v == null) return false;
+      if (v == null || tier > 1) return false;
       if (min != null && !Number.isNaN(min) && v < min) return false;
       if (max != null && !Number.isNaN(max) && v > max) return false;
     }
   }
+  if (st.stg.length && !st.stg.some((x) => (it.stg || []).includes(x))) return false;
   if (st.rxp.length && !st.rxp.some((x) => (it.rxp || []).includes(x))) return false;
   if (st.ing.length && !st.ing.some((x) => it.ing.includes(x))) return false;
   if (st.age.length && !st.age.some((x) => it.age.includes(x))) return false;
@@ -134,13 +155,12 @@ export function sortByNutrient(list, key, basis, dir) {
     const v = it.n[key] && it.n[key][basis];
     return v && typeof v.v === 'number' ? v : null;
   };
-  const tier = (v) => (v == null ? 2 : v.r ? 1 : 0);
   const sign = dir === 'desc' ? -1 : 1;
   return list.slice().sort((a, b) => {
     const x = get(a), y = get(b);
-    const tx = tier(x), ty = tier(y);
+    const tx = valueTier(a, key, basis), ty = valueTier(b, key, basis);
     if (tx !== ty) return tx - ty;
-    if (tx === 2) return collator.compare(a.nm, b.nm);
+    if (tx === 9) return collator.compare(a.nm, b.nm);
     return sign * (x.v - y.v) || collator.compare(a.nm, b.nm);
   });
 }

@@ -13,6 +13,8 @@ export const TYPE_LABELS = {
   min: '保証下限（この値以上）', max: '保証上限（この値以下）', typ: '標準値', ana: '分析値', unk: '値の種類が不明',
 };
 
+export const VALUE_KINDS = { typ: '標準値', ana: '分析値', min: '保証下限', max: '保証上限', unk: '種類不明' };
+
 export const MISSING = {
   nd: { text: '公表値なし', title: 'メーカーの公表資料を確認しましたが、数値が掲載されていません（0ではありません）' },
   uv: { text: '情報なし', title: 'この項目の情報が見つかっていません（0ではありません）' },
@@ -21,6 +23,7 @@ export const MISSING = {
   nc: { text: '換算不可', title: '換算に必要な値（カロリー・水分など）が確認できないため換算していません' },
   na: { text: '—', title: '該当しません' },
   hold: { text: '確認中', title: '現行の処方・表示の数値を確認中のため、表示していません（0ではありません）' },
+  cond: { text: '別条件の値のみ', title: '乾物・水分10%換算など、ほかの商品と条件が違う値だけが公表されているため、比較表には入れていません（0ではありません）。内容は商品ページに記載しています' },
   raw: { text: '原表示のみ', title: 'メーカーの表示は1本あたりなどの値だけで、100gあたりに換算できません（0ではありません）。原表示は商品ページに記載しています' },
 };
 
@@ -50,7 +53,7 @@ export function valueHtml(val, basis, unit, { withUnit = false } = {}) {
   if (typeof val.v !== 'number') return missingHtml(val.s);
   const mark = val.t === 'min' ? '≥' : val.t === 'max' ? '≤' : '';
   const markTitle = val.t === 'min' ? '保証下限（この値以上）' : val.t === 'max' ? '保証上限（この値以下）' : '';
-  let html = `<span class="v${val.r ? ' v--ref' : ''}">`;
+  let html = `<span class="v-wrap"><span class="v${val.r ? ' v--ref' : ''}">`;
   if (mark) html += `<span class="v-mark" title="${markTitle}">${mark}</span>`;
   html += fmtNumber(val.v, basis, unit);
   if (withUnit) html += ' ' + BASES[basis].unit(unit);
@@ -59,15 +62,15 @@ export function valueHtml(val, basis, unit, { withUnit = false } = {}) {
   if (val.r) html += `<span class="v-tag v-tag--ref" title="${esc(DM_REF_TITLE[val.r] || DM_REF_TITLE.max)}">参考</span>`;
   if (val.m) html += `<span class="v-tag" title="メーカーが公表している乾物値です">公表</span>`;
   if (val.o) html += `<span class="v-tag" title="メーカーが100kcalあたりで公表している値です（製品重量の値から計算した換算値ではありません）">公式</span>`;
-  if (val.t === 'unk') html += `<span class="v-tag" title="標準値・保証値などの種類が不明です">種類不明</span>`;
-  return html;
+  if (VALUE_KINDS[val.t]) html += `<span class="v-kind">${VALUE_KINDS[val.t]}</span>`;
+  return html + '</span>';
 }
 
 export function valueText(val, basis, unit) {
   if (!val || typeof val.v !== 'number') return null;
   const n = fmtNumber(val.v, basis, unit) + BASES[basis].unit(unit);
   const suffix = val.t === 'min' ? '以上' : val.t === 'max' ? '以下' : '';
-  const kind = val.t === 'typ' ? '標準値' : val.t === 'ana' ? '分析値' : val.t === 'unk' ? '種類不明' : '';
+  const kind = VALUE_KINDS[val.t] || '';
   return { n: n + suffix, kind, approx: !!val.a, official: !!val.o };
 }
 

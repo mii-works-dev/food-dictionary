@@ -30,13 +30,13 @@ function switchHtml() {
 }
 
 export function renderPrivacy(ctx) {
-  document.title = 'プライバシーポリシー｜猫のフード辞典';
+  document.title = 'プライバシーポリシー｜シニアねこのフード辞典';
   const date = SITE_CONFIG.privacyEffectiveDate;
   const paused = !!SITE_CONFIG.analyticsPausedSince;
   ctx.el.innerHTML = `
     <p class="crumbs"><a href="#/">ホーム</a> › プライバシーポリシー</p>
     <h1 class="page-title">プライバシーポリシー</h1>
-    <p class="page-lead">「猫のフード辞典」（以下「辞典」）で、どのような情報を、何のために扱っているかをまとめています。辞典では、会員登録や、お名前・メールアドレスなどの入力をお願いすることはありません。</p>
+    <p class="page-lead">「シニアねこのフード辞典」（以下「辞典」）で、どのような情報を、何のために扱っているかをまとめています。辞典では、会員登録や、お名前・メールアドレスなどの入力をお願いすることはありません。</p>
     <p class="small muted">辞典は「シニアねこと、ゆっくり。」の関連コンテンツで、本体のサイトとは別のアドレス（https://mii-works-dev.github.io/food-dictionary/）で公開しています。このページは辞典についての説明です。</p>
 
     <section class="panel"><h2>1. サイトの配信（GitHub Pages）について</h2>
